@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desi Dhaba</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>Desi Dhaba</h1>
+        <p><a href="hotel.html">Hotel Page</a></p>
+    </header>
+
+    <main>
+        <h2>Our Menu</h2>
+        <div id="menu-container" class="menu-grid">
+            </div>
+
+        <div id="order-summary">
+            <h3>Order Summary</h3>
+            <p>Total Cost: <span id="total-cost">INR 0.00</span></p>
+            <button onclick="placeOrder()">Place Order</button>
+            <p id="order-status-message" style="margin-top: 10px;"></p>
+        </div>
+    </main>
+
+    <script>
+        // --- MOCK DATABASE AND API SIMULATION (Frontend Only) ---
+        // In the final system, this data will come from your C++ Crow backend.
+        const MOCK_MENU = [
+            { id: 1, name: 'Butter Chicken', price: 450.00, category: 'Main Course' },
+            { id: 2, name: 'Palak Paneer', price: 380.00, category: 'Main Course' },
+            { id: 3, name: 'Tandoori Roti', price: 45.00, category: 'Bread' },
+            { id: 4, name: 'Garlic Naan', price: 75.00, category: 'Bread' },
+            { id: 5, name: 'Biryani', price: 320.00, category: 'Rice' },
+            { id: 6, name: 'Chicken Tikka Masala', price: 480.00, category: 'Main Course' },
+            { id: 7, name: 'Aloo Gobi', price: 290.00, category: 'Main Course' },
+            { id: 8, name: 'Masala Dosa', price: 150.00, category: 'Breakfast' },
+            { id: 9, name: 'Veg Maratha', price: 120.00, category: 'Main Course' },
+            { id: 10, name: 'Panner Tikka Masala', price: 90.00, category: 'Main Course' }
+        ];
+
+        // Store active orders in localStorage to simulate persistence
+        let activeOrders = JSON.parse(localStorage.getItem('mockOrders')) || [];
+        let nextOrderId = activeOrders.length > 0 ? Math.max(...activeOrders.map(o => o.id)) + 1 : 1001;
+        
+        function saveOrders() {
+            localStorage.setItem('mockOrders', JSON.stringify(activeOrders));
+        }
+
+        // --- Frontend Core Logic ---
+
+        function loadMenu() {
+            const container = document.getElementById('menu-container');
+            container.innerHTML = '';
+            
+            MOCK_MENU.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'menu-item';
+                div.innerHTML = `
+                    <h4>${item.name}</h4>
+                    <p>Category: ${item.category}</p>
+                    <p>Price: <strong>INR ${item.price.toFixed(2)}</strong></p>
+                    <label for="qty-${item.id}">Quantity:</label>
+                    <input type="number" id="qty-${item.id}" min="0" value="0" 
+                           onchange="updateTotalCost()" data-price="${item.price}" data-id="${item.id}" data-name="${item.name}">
+                `;
+                container.appendChild(div);
+            });
+            updateTotalCost();
+        }
+
+        function updateTotalCost() {
+            let total = 0;
+            const inputs = document.querySelectorAll('.menu-item input[type="number"]');
+            inputs.forEach(input => {
+                const quantity = parseInt(input.value) || 0;
+                const price = parseFloat(input.dataset.price);
+                total += quantity * price;
+            });
+            document.getElementById('total-cost').textContent = `INR ${total.toFixed(2)}`;
+        }
+
+        function placeOrder() {
+            const inputs = document.querySelectorAll('.menu-item input[type="number"]');
+            const items = [];
+            let totalCost = 0;
+
+            inputs.forEach(input => {
+                const quantity = parseInt(input.value) || 0;
+                const price = parseFloat(input.dataset.price);
+                if (quantity > 0) {
+                    items.push({
+                        id: parseInt(input.dataset.id),
+                        name: input.dataset.name,
+                        quantity: quantity,
+                        price: price
+                    });
+                    totalCost += quantity * price;
+                }
+            });
+
+            if (items.length === 0) {
+                alert("Please select at least one item to order.");
+                return;
+            }
+
+            const messageElem = document.getElementById('order-status-message');
+            messageElem.innerHTML = '<span style="color: blue;">Placing order...</span>';
+            
+            // --- SIMULATED API POST DELAY ---
+            setTimeout(() => {
+                const newOrder = {
+                    id: nextOrderId++,
+                    items: items,
+                    total_cost: totalCost,
+                    status: 'Pending',
+                    delivery_time: 'N/A',
+                    timestamp: new Date().toISOString()
+                };
+                
+                activeOrders.push(newOrder);
+                saveOrders();
+
+                messageElem.style.color = 'green';
+                messageElem.innerHTML = `
+                    Order #${newOrder.id} Placed Successfully! Total: <strong>INR ${newOrder.total_cost.toFixed(2)}</strong>. Status: ${newOrder.status}. 
+                    <button style="background: #FF9800;" onclick="downloadPdf(${newOrder.id}, ${newOrder.total_cost}, '${newOrder.status}', JSON.stringify(newOrder.items))">Download PDF Bill</button>
+                `;
+                
+                // Clear the quantity fields after placing the order
+                inputs.forEach(input => input.value = 0);
+                updateTotalCost();
+
+            }, 1500); // 1.5 second delay to simulate network latency
+        }
+
+        function downloadPdf(orderId, totalCost, status, itemsJson) {
+            const items = JSON.parse(itemsJson);
+            let receiptContent = `
+                Order ID: #${orderId}\n
+                Status: ${status}\n
+                --------------------------------------\n
+                Items:\n
+            `;
+            
+            items.forEach(item => {
+                receiptContent += `   ${item.name.padEnd(25)} x ${item.quantity} @ ${item.price.toFixed(2)}\n`;
+            });
+            
+            receiptContent += `\n
+                --------------------------------------\n
+                Total Cost: INR ${totalCost.toFixed(2)}\n
+                \n
+                *** Thank You for Ordering! ***
+            `;
+            
+            // --- PDF Simulation (Uses window.print for a neat preview) ---
+            alert("Simulating PDF Download. Check the content in the next window/tab.");
+            const newWindow = window.open();
+            newWindow.document.write(`<pre style="font-family: monospace; padding: 20px; white-space: pre-wrap;">${receiptContent}</pre>`);
+            newWindow.document.title = `Order_${orderId}_Bill`;
+        }
+
+        window.onload = loadMenu;
+    </script>
+</body>
+</html>

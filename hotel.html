@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hotel Management Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>Kitchen Management Dashboard</h1>
+        <p><a href="index.html">Customer Page</a></p>
+    </header>
+
+    <main>
+        <h2>Orders Data</h2>
+        <button onclick="loadOrders()">Refresh Orders</button>
+        <p style="margin-top: 10px; font-style: italic;"></p>
+        <div id="orders-container">
+            </div>
+    </main>
+
+    <script>
+        let activeOrders = JSON.parse(localStorage.getItem('mockOrders')) || [];
+
+        function saveOrders() {
+            localStorage.setItem('mockOrders', JSON.stringify(activeOrders));
+        }
+        
+        // --- Frontend Core Logic ---
+
+        function loadOrders() {
+            const container = document.getElementById('orders-container');
+            container.innerHTML = '<p>Loading orders...</p>';
+
+            // --- SIMULATED API GET DELAY ---
+            setTimeout(() => {
+                // Re-fetch from storage to get the latest data
+                activeOrders = JSON.parse(localStorage.getItem('mockOrders')) || [];
+                container.innerHTML = '';
+                
+                if (activeOrders.length === 0) {
+                    container.innerHTML = '<p>No orders currently placed.</p>';
+                    return;
+                }
+
+                // Sort newest first
+                activeOrders.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+                activeOrders.forEach(order => {
+                    const div = document.createElement('div');
+                    div.className = 'order-card';
+                    div.id = `order-${order.id}`;
+
+                    let itemsHtml = order.items.map(item => `<li>${item.name} x ${item.quantity} (INR ${item.price.toFixed(2)})</li>`).join('');
+
+                    let statusClass = `status-${order.status}`;
+                    
+                    div.innerHTML = `
+                        <h3>Order #${order.id}</h3>
+                        <p>Placed At: ${new Date(order.timestamp).toLocaleString()}</p>
+                        <p>Total: <strong>INR ${order.total_cost.toFixed(2)}</strong></p>
+                        <p>Current Status: <span class="${statusClass}">${order.status}</span></p>
+                        <p>Delivery Time: <span>${order.delivery_time || 'N/A'}</span></p>
+                        
+                        <h4>Items Ordered:</h4>
+                        <ul>${itemsHtml}</ul>
+
+                        <hr>
+                        <h4>Update Status:</h4>
+                        <select id="status-${order.id}">
+                            <option value="Pending" ${order.status === 'Pending' ? 'selected' : ''}>Pending</option>
+                            <option value="Cooking" ${order.status === 'Cooking' ? 'selected' : ''}>Cooking</option>
+                            <option value="Delivered" ${order.status === 'Delivered' ? 'selected' : ''}>Delivered</option>
+                        </select>
+                        
+                        <label for="time-${order.id}">Delivery Time:</label>
+                        <input type="text" id="time-${order.id}" placeholder="e.g., 20 mins" value="${order.delivery_time || ''}">
+                        
+                        <button onclick="updateStatus(${order.id}, document.getElementById('status-${order.id}').value, document.getElementById('time-${order.id}').value)">Update</button>
+                    `;
+                    container.appendChild(div);
+                });
+            }, 500); // 0.5 second delay to simulate network latency
+        }
+
+        function updateStatus(orderId, newStatus, newTime) {
+            
+            // Find the order in the mock data
+            const orderIndex = activeOrders.findIndex(order => order.id === orderId);
+            
+            if (orderIndex === -1) {
+                alert(`Error: Order #${orderId} not found.`);
+                return;
+            }
+
+            // --- SIMULATED API POST DELAY ---
+            setTimeout(() => {
+                // Update the status and time
+                activeOrders[orderIndex].status = newStatus;
+                activeOrders[orderIndex].delivery_time = newTime;
+                
+                saveOrders(); // Save changes
+                
+                alert(`Order #${orderId} status updated to ${newStatus}.`);
+                loadOrders(); // Refresh the list to show the change
+
+            }, 500); // 0.5 second delay
+        }
+
+        window.onload = loadOrders;
+    </script>
+</body>
+</html>
